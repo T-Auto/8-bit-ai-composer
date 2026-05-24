@@ -91,11 +91,32 @@ def expand_macro_json(macro: dict) -> dict:
 
             for _ in range(repeats):
                 for note_data in pattern_notes:
+                    # ── Chord event: {"chord": ["C3","E3","G3"], "d": 2.0, "v": 0.6} ──
+                    if isinstance(note_data, dict) and "chord" in note_data:
+                        chord_notes = note_data["chord"]
+                        chord_dur = float(note_data.get("d", 1.0))
+                        chord_vel = round(float(note_data.get("v", 0.7)), 4)
+                        for cn in chord_notes:
+                            midi = note_to_midi(str(cn))
+                            if midi is not None:
+                                midi += transpose
+                                final_n = midi_to_note(midi)
+                                flat_notes.append({
+                                    "n": final_n,
+                                    "b": round(current_beat, 4),
+                                    "d": round(chord_dur, 4),
+                                    "v": chord_vel,
+                                })
+                        current_beat += chord_dur
+                        continue
+
+                    # ── Single note: ["C4", 0.5] or ["C4", 0.5, 0.8] ──
                     if not isinstance(note_data, (list, tuple)) or len(note_data) < 2:
                         continue
 
                     n_str = str(note_data[0])
                     duration = float(note_data[1])
+                    velocity = float(note_data[2]) if len(note_data) > 2 else 0.7
 
                     if n_str != "_":
                         midi = note_to_midi(n_str)
@@ -108,6 +129,7 @@ def expand_macro_json(macro: dict) -> dict:
                             "n": final_n,
                             "b": round(current_beat, 4),
                             "d": round(duration, 4),
+                            "v": round(velocity, 4),
                         })
 
                     current_beat += duration
